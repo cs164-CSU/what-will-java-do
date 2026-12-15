@@ -19,7 +19,15 @@
     "concat": "+ with Strings, left to right", "println": "print vs println", "bool": "true and false",
     "return": "Print vs return", "header": "Method headers are promises", "overload": "Overloading",
     "incr": "x++ in an expression", "caret": "^ is not a power", "compile-run": "javac compiles, java runs",
-    "redeclare": "A variable is declared once", "charstr": "'a' is a char, \"a\" is a String"
+    "redeclare": "A variable is declared once", "charstr": "'a' is a char, \"a\" is a String",
+    "semicolon": "if (...); ends the if", "braces": "Braces, not indentation, make the block",
+    "truthy": "Conditions must be true or false", "chained": "No chained comparisons",
+    "elseif": "else if takes the first true branch", "forparts": "The three parts of a for loop",
+    "accum": "Accumulators start at the right value", "dowhile": "do-while runs at least once",
+    "nested": "Nested loops", "scope": "Block scope", "final": "final constants", "equals": ".equals vs ==",
+    "immutable": "Strings can't be changed", "substring": "substring(start, end)", "index": "No negative indexes",
+    "strmethods": "String methods, not Python functions", "chararith": "A char is a number underneath",
+    "scanner": "Scanner reads tokens and lines", "switch": "switch falls through without break"
   };
   var KEYS = ["A", "B", "C", "D"];
 
