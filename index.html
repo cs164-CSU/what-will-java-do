@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Will Java Do?</title>
+<meta name="claude:search" content="A practice game for an intro Java course. Players read a short Java program, call whether it fails to compile or what it prints, then see the real javac and java output with a one-line reason and an optional line-by-line step-through. Dark lab-terminal look, eight rounds per sitting, no timer. A predict-the-output quiz for students moving from Python to Java.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" class="term">
+  <header class="bar">
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="bar-title">cs164 lab terminal: What Will Java Do?</span>
+    <span class="streak" id="streak" aria-live="polite"></span>
+  </header>
+
+  <!-- Start screen -->
+  <section id="start" class="screen">
+    <p class="prompt"><span class="ps1">$</span> java WhatWillJavaDo</p>
+    <h1>What Will Java Do?</h1>
+    <p class="lede">Read a short Java program and call what happens: a compile error, or the exact output. Then see what javac and java really print, and why.</p>
+    <p class="muted">8 rounds, about 10 minutes. No timer.</p>
+    <div class="weeks" id="weeks" role="list"></div>
+    <p class="muted small">Practice only. Nothing is graded or sent anywhere. Your progress is saved in this browser.
+      <button type="button" class="link" id="reset">Reset my progress</button></p>
+  </section>
+
+  <!-- Round screen -->
+  <section id="round" class="screen" hidden>
+    <div class="round-head">
+      <span id="round-count" class="muted"></span>
+      <span id="round-idea" class="muted"></span>
+    </div>
+    <p id="scenario" class="scenario" hidden></p>
+    <div class="file-tab" id="file-name"></div>
+    <pre class="code" id="code" aria-label="Java code"></pre>
+    <p class="ask" id="ask">What will Java do?</p>
+    <div class="choices" id="choices" role="group" aria-labelledby="ask"></div>
+
+    <div id="reveal" class="reveal" hidden aria-live="polite">
+      <p id="verdict" class="verdict"></p>
+      <pre class="out" id="out" aria-label="What javac and java printed"></pre>
+      <p id="why" class="why"></p>
+      <div id="stepper" class="stepper" hidden>
+        <div class="step-head"><span id="step-pos" class="muted"></span></div>
+        <table class="vars"><thead><tr><th scope="col">Variable</th><th scope="col">Value</th></tr></thead><tbody id="vars"></tbody></table>
+        <p id="step-note" class="step-note"></p>
+        <div class="step-btns">
+          <button type="button" id="step-prev">Back a line</button>
+          <button type="button" id="step-next">Next line</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="step-open" hidden>Step through</button>
+        <button type="button" id="next" class="primary">Next round</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- End screen -->
+  <section id="end" class="screen" hidden>
+    <p class="prompt"><span class="ps1">$</span> echo $?</p>
+    <h2 id="end-score"></h2>
+    <p id="end-best" class="muted"></p>
+    <div id="end-missed"></div>
+    <div class="actions">
+      <button type="button" id="again" class="primary">Play 8 more</button>
+      <button type="button" id="home">Pick a week</button>
+    </div>
+  </section>
+</main>
+<script src="data/week1.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
