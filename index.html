@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What Will Java Do?</title>
 <meta name="claude:search" content="A practice game for an intro Java course. Players read a short Java program, call whether it fails to compile or what it prints, then see the real javac and java output with a one-line reason and an optional line-by-line step-through. Dark lab-terminal look, eight rounds per sitting, no timer. A predict-the-output quiz for students moving from Python to Java.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <main id="app" class="term">
@@ -57,7 +57,7 @@
       <div id="stepper" class="stepper" hidden>
         <div class="step-head"><span id="step-pos" class="muted"></span></div>
         <table class="vars"><thead><tr><th scope="col">Variable</th><th scope="col">Value</th></tr></thead><tbody id="vars"></tbody></table>
-        <div id="heap" class="heap" hidden aria-label="Arrays in memory"></div>
+        <div id="heap" class="heap" hidden aria-label="Arrays and objects in memory"></div>
         <p id="step-note" class="step-note"></p>
         <div class="step-btns">
           <button type="button" id="step-prev">Back a line</button>
@@ -87,6 +87,7 @@
 <script src="data/week2.js"></script>
 <script src="data/week3.js"></script>
 <script src="data/week4.js"></script>
-<script src="game.js"></script>
+<script src="data/week5.js?v=5"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>

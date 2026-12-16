@@ -111,3 +111,10 @@ button.link { background: none; border: none; padding: 0; color: var(--blue); te
 .ref1 { color: #1d1405; background: var(--amber); }
 .ref2 { color: #071523; background: var(--blue); }
 .ref3 { color: #230709; background: var(--red); }
+.code .fhead { display: block; padding: 4px 12px; margin: 6px 0 2px; color: var(--muted); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.code .fhead:first-child { margin-top: 0; border-top: 0; }
+.obj { border-collapse: collapse; }
+.obj td { border: 1px solid var(--muted); padding: 2px 8px; }
+.obj td.fname { color: var(--muted); }
+.obj.static td { border-style: dashed; }
+.shared { color: var(--muted); }

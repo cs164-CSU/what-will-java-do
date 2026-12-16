@@ -11,7 +11,8 @@
     { n: 1, title: "Week 1", sub: "Compile vs run, types, methods" },
     { n: 2, title: "Week 2", sub: "Conditionals, loops, Strings, Scanner" },
     { n: 3, title: "Week 3", sub: "Arrays and references" },
-    { n: 4, title: "Week 4", sub: "Review for Exam 1" }
+    { n: 4, title: "Week 4", sub: "Review for Exam 1" },
+    { n: 5, title: "Week 5", sub: "Classes and objects" }
   ];
   var IDEAS = {
     "intdiv": "Integer division", "negdiv": "Negative division and %", "narrow": "Whole numbers only in an int",
@@ -35,7 +36,17 @@
     "passarr": "A method can change an array passed in", "reassign": "Reassigning a parameter",
     "passint": "Passing an int copies it", "returnarr": "Catching a returned array",
     "uninitarr": "An array variable needs an array", "nullarr": "null means no array", "traces": "Reading a crash message",
-    "missingret": "Every path must return a value", "search": "Searching an array", "earlyreturn": "return ends the method at once"
+    "missingret": "Every path must return a value", "search": "Searching an array", "earlyreturn": "return ends the method at once",
+    "chain": "this(...) runs the other constructor first", "fielddefaults": "Fields start with default values",
+    "initorder": "A field's starting value comes before the constructor", "new": "Objects are made with new",
+    "declarefields": "Fields are declared in the class", "static": "One static field for the whole class",
+    "staticctx": "A static method has no object", "setter": "A constructor can skip the setter's check",
+    "getter": "Read what a getter really returns", "callparens": "A method call needs ()",
+    "tostring": "+ calls toString, and null prints null", "objequals": "equals is == until a class writes its own",
+    "returnobj": "Catching a returned object", "returnthis": "return this hands back the same object",
+    "thisother": "this and the parameter can be one object", "roundup": "Rounding up with ints",
+    "nullobj": "null means no object", "private": "private means this class only",
+    "parse": "A method can return null instead of an object", "leak": "A getter can hand out a private array"
   };
   var CE = "COMPILE_ERROR", CRASH = "CRASH";
   var KEYS = ["A", "B", "C", "D"];
@@ -69,7 +80,7 @@
     var days = Math.floor((new Date() - TERM_START) / 86400000);
     if (days < 0) return 1;
     var w = Math.floor(days / 7) + 1;
-    return w >= 1 && w <= 4 ? w : 0;
+    return w >= 1 && w <= WEEKS.length ? w : 0;
   }
   function updateStreak() {
     $("streak").textContent = store.streak > 0 ? "streak " + store.streak + "  best " + store.best : (store.best ? "best streak " + store.best : "");
@@ -143,13 +154,27 @@
   // ---------- one round ----------
   var stepIdx = 0;
 
+  // Week 5 on: a round can hold more than one file. s.files lists each file's name and line count;
+  // the listing shows a header per file and restarts the line numbers. Line numbers in the data count
+  // through all the files, so placeOf turns one into a file name and that file's own line number.
+  function placeOf(s, n) {
+    if (!s.files || s.files.length < 2) return { name: null, line: n };
+    var start = 0;
+    for (var f = 0; f < s.files.length; f++) {
+      if (n <= start + s.files[f].lines) return { name: s.files[f].name, line: n - start };
+      start += s.files[f].lines;
+    }
+    return { name: null, line: n };
+  }
   function renderCode(s, hlLine, mode) {
     var pre = $("code"); pre.textContent = "";
+    var multi = s.files && s.files.length > 1;
     s.code.replace(/\n$/, "").split("\n").forEach(function (line, i) {
-      var n = i + 1;
+      var n = i + 1, place = placeOf(s, n);
+      if (multi && place.line === 1) pre.appendChild(el("span", "fhead", place.name));
       var row = el("span", "ln");
       if (n === hlLine) row.className += mode === "step" ? " step" : (mode === "bad" ? " hl bad" : " hl");
-      row.appendChild(el("span", "num", String(n)));
+      row.appendChild(el("span", "num", String(place.line)));
       row.appendChild(document.createTextNode(line || " "));
       pre.appendChild(row);
     });
@@ -161,7 +186,7 @@
     $("round-idea").textContent = s._comeback ? "This idea again" : "";
     var sc = $("scenario");
     sc.hidden = !s.scenario; sc.textContent = s.scenario || "";
-    $("file-name").textContent = s.file;
+    $("file-name").textContent = s.files && s.files.length > 1 ? s.files.length + " files" : s.file;
     renderCode(s, 0);
     $("reveal").hidden = true;
     $("stepper").hidden = true;
@@ -273,9 +298,10 @@
     if (!ok && s.ask) { $("diff").textContent = ""; $("diff").appendChild(el("p", "", "The answer is " + real + ". You typed " + mine + ".")); $("diff").hidden = false; }
 
     var habit = $("habit"), py = s.python;
-    var saidPython = !ok && kind === "output" && py !== undefined && py !== null && mine === clean(py, !!s.ask);
+    var hasPy = py !== undefined && py !== null;
+    var saidPython = !ok && hasPy && (kind === "output" ? (py !== CE && py !== CRASH && mine === clean(py, !!s.ask)) : py === (kind === "CE" ? CE : CRASH));
     var notes = [];
-    if (saidPython) notes.push((s.habit === "common" ? "That is a common wrong guess. Python would print the right answer here too." : "That is what a Python habit predicts.") + (s.python_note ? " " + s.python_note : ""));
+    if (saidPython) notes.push((s.habit === "common" ? "That is a common wrong guess. Python would print the right answer here too." : (s.habit === "plain" ? "That is a common wrong guess." : "That is what a Python habit predicts.")) + (s.python_note ? " " + s.python_note : ""));
     if (s.note) notes.push(s.note);
     habit.textContent = notes.join(" ");
     habit.hidden = !notes.length;
@@ -346,35 +372,54 @@
   function renderStep() {
     var s = sit.rounds[sit.i], t = s.trace[stepIdx];
     renderCode(s, t[0], "step");
-    $("step-pos").textContent = "Step " + (stepIdx + 1) + " of " + s.trace.length + ": line " + t[0];
+    var place = placeOf(s, t[0]);
+    $("step-pos").textContent = "Step " + (stepIdx + 1) + " of " + s.trace.length + ": " + (place.name ? place.name + " " : "") + "line " + place.line;
     var body = $("vars"); body.textContent = "";
     var names = Object.keys(t[1]);
     if (!names.length) {
       var r = el("tr"); var td = el("td", "muted", "(no variables yet)"); td.colSpan = 2; r.appendChild(td); body.appendChild(r);
     }
     var heap = t[3] || {}, labels = Object.keys(heap);
-    names.forEach(function (k) {
-      var r = el("tr"); r.appendChild(el("td", "", k));
-      var val = String(t[1][k]), td = el("td");
+    // An array is a list of cells; an object is {cls, f: fields}; a class's shared (static) fields are {cls, static, f}.
+    function kindOf(lab) { var h = heap[lab]; return Array.isArray(h) ? "array" : (h && h.cls ? h.cls : "array"); }
+    function valueInto(td, val) {
+      val = String(val);
       if (val.indexOf("->") === 0) {
         var lab = val.slice(2);
-        td.appendChild(el("span", "ref ref" + (labels.indexOf(lab) % 4), "\u2192 array " + lab));
+        td.appendChild(el("span", "ref ref" + (labels.indexOf(lab) % 4), "\u2192 " + kindOf(lab) + " " + lab));
       } else td.textContent = val;
+    }
+    names.forEach(function (k) {
+      var r = el("tr"); r.appendChild(el("td", "", k));
+      var td = el("td"); valueInto(td, t[1][k]);
       r.appendChild(td); body.appendChild(r);
     });
     var mem = $("heap"); mem.textContent = "";
     mem.hidden = !labels.length;
     labels.forEach(function (lab, li) {
-      var row = el("div", "arr");
-      row.appendChild(el("span", "ref ref" + (li % 4), "array " + lab));
-      var cells = el("span", "cells");
-      heap[lab].forEach(function (c, ci) {
-        var cell = el("span", "cell");
-        cell.appendChild(el("span", "v", c));
-        cell.appendChild(el("span", "i", String(ci)));
-        cells.appendChild(cell);
-      });
-      row.appendChild(cells);
+      var h = heap[lab], row;
+      if (Array.isArray(h)) {
+        row = el("div", "arr");
+        row.appendChild(el("span", "ref ref" + (li % 4), "array " + lab));
+        var cells = el("span", "cells");
+        h.forEach(function (c, ci) {
+          var cell = el("span", "cell");
+          cell.appendChild(el("span", "v", c));
+          cell.appendChild(el("span", "i", String(ci)));
+          cells.appendChild(cell);
+        });
+        row.appendChild(cells);
+      } else {
+        row = el("div", "arr");
+        if (h.static) row.appendChild(el("span", "shared", "class " + h.cls + ", shared by every " + h.cls));
+        else row.appendChild(el("span", "ref ref" + (li % 4), h.cls + " " + lab));
+        var box = el("table", "obj" + (h.static ? " static" : ""));
+        Object.keys(h.f).forEach(function (fk) {
+          var fr = el("tr"); fr.appendChild(el("td", "fname", fk));
+          var fv = el("td"); valueInto(fv, h.f[fk]); fr.appendChild(fv); box.appendChild(fr);
+        });
+        row.appendChild(box);
+      }
       mem.appendChild(row);
     });
     $("step-note").textContent = t[2] || "";
