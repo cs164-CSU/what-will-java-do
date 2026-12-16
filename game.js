@@ -34,7 +34,8 @@
     "alias": "Two names for one array", "copy": "Copying an array", "arrayeq": "== on arrays",
     "passarr": "A method can change an array passed in", "reassign": "Reassigning a parameter",
     "passint": "Passing an int copies it", "returnarr": "Catching a returned array",
-    "uninitarr": "An array variable needs an array", "nullarr": "null means no array", "traces": "Reading a crash message"
+    "uninitarr": "An array variable needs an array", "nullarr": "null means no array", "traces": "Reading a crash message",
+    "missingret": "Every path must return a value", "search": "Searching an array", "earlyreturn": "return ends the method at once"
   };
   var CE = "COMPILE_ERROR", CRASH = "CRASH";
   var KEYS = ["A", "B", "C", "D"];
@@ -189,9 +190,9 @@
     var given = $("given");
     given.hidden = !s.show_first;
     if (s.show_first) renderTerminal(s.terminal, given);
-    $("ask").textContent = s.ask || "What will Java do? Type exactly what it prints.";
-    $("typed-label").textContent = s.ask ? (s.numeric ? "Your answer (number only)" : "Your answer") : "Type the output exactly, one line per line. Spaces and capitals count.";
-    ta.setAttribute("inputmode", s.numeric ? "numeric" : "text");
+    $("ask").textContent = s.ask || (s.numeric ? "What will Java do? Type what it prints (number only)." : "What will Java do? Type exactly what it prints.");
+    $("typed-label").textContent = s.ask ? (s.numeric ? "Your answer (number only)" : "Your answer") : (s.numeric ? "Type what it prints (number only)" : "Type the output exactly, one line per line. Spaces and capitals count.");
+    ta.setAttribute("inputmode", s.numeric && s.ask ? "numeric" : "text"); // a phone number pad has no minus sign, and output rounds can be negative
     ta.rows = s.ask ? 1 : Math.max(2, Math.min(6, String(s.expected).split("\n").length + 1));
     ["typed-check", "typed-ce", "typed-crash"].forEach(function (id) { $(id).disabled = false; });
     $("typed-ce").hidden = !!s.ask; $("typed-crash").hidden = !!s.ask;
@@ -283,7 +284,7 @@
   }
   $("typed").addEventListener("input", function () {
     var s = sit && sit.rounds[sit.i];
-    if (s && s.numeric) { var v = this.value.replace(/[^0-9]/g, ""); if (v !== this.value) this.value = v; }
+    if (s && s.numeric) { var v = this.value.replace(/[^0-9-]/g, ""); v = v.charAt(0) === "-" ? "-" + v.slice(1).replace(/-/g, "") : v.replace(/-/g, ""); if (v !== this.value) this.value = v; }
   });
   $("typed-check").addEventListener("click", function () { answerTyped("output"); });
   $("typed-ce").addEventListener("click", function () { answerTyped("CE"); });
