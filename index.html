@@ -37,14 +37,27 @@
     <pre class="code" id="code" aria-label="Java code"></pre>
     <p class="ask" id="ask">What will Java do?</p>
     <div class="choices" id="choices" role="group" aria-labelledby="ask"></div>
+    <div id="typed-box" class="typed" hidden>
+      <pre class="out given" id="given" hidden aria-label="What java printed"></pre>
+      <label for="typed" class="muted small" id="typed-label"></label>
+      <textarea id="typed" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+      <div class="actions">
+        <button type="button" id="typed-check" class="primary">Check my output</button>
+        <button type="button" id="typed-ce">It won't compile</button>
+        <button type="button" id="typed-crash">It crashes</button>
+      </div>
+    </div>
 
     <div id="reveal" class="reveal" hidden aria-live="polite">
       <p id="verdict" class="verdict"></p>
+      <div id="diff" hidden></div>
+      <p id="habit" class="habit" hidden></p>
       <pre class="out" id="out" aria-label="What javac and java printed"></pre>
       <p id="why" class="why"></p>
       <div id="stepper" class="stepper" hidden>
         <div class="step-head"><span id="step-pos" class="muted"></span></div>
         <table class="vars"><thead><tr><th scope="col">Variable</th><th scope="col">Value</th></tr></thead><tbody id="vars"></tbody></table>
+        <div id="heap" class="heap" hidden aria-label="Arrays in memory"></div>
         <p id="step-note" class="step-note"></p>
         <div class="step-btns">
           <button type="button" id="step-prev">Back a line</button>
@@ -72,6 +85,7 @@
 </main>
 <script src="data/week1.js"></script>
 <script src="data/week2.js"></script>
+<script src="data/week3.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

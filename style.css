@@ -87,3 +87,27 @@ button.link { background: none; border: none; padding: 0; color: var(--blue); te
   @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 }
 @media (max-width: 520px) { body { font-size: 14px; } .screen { padding: 14px 12px 24px; } }
+
+/* typed rounds (week 3 on) */
+.typed label { display: block; margin: 4px 0; }
+.typed textarea { width: 100%; font: inherit; background: #0a0d12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; resize: vertical; }
+.typed textarea:focus { border-color: var(--green); outline: none; }
+.given { margin-bottom: 10px; }
+.diff { border-collapse: collapse; margin: 6px 0 10px; width: 100%; }
+.diff th, .diff td { border: 1px solid var(--line); padding: 3px 8px; text-align: left; vertical-align: top; white-space: pre; }
+.diff th { color: var(--muted); font-weight: normal; }
+.diff td.num { color: #5c6779; width: 2em; }
+.diff tr.differs td.cell { background: #22181a; }
+.diff mark { background: #5a2a2e; color: #ffd6d6; border-radius: 2px; }
+.diff mark.gap { background: none; color: var(--red); }
+.habit { color: var(--amber); margin: 6px 0; }
+.heap { margin: 8px 0; display: grid; gap: 8px; }
+.arr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cells { display: inline-flex; }
+.cell { display: inline-flex; flex-direction: column; align-items: center; min-width: 3.2em; border: 1px solid var(--muted); margin-left: -1px; padding: 2px 6px; }
+.cell .i { font-size: 11px; color: #5c6779; }
+.ref { padding: 0 6px; border-radius: 3px; }
+.ref0 { color: #0b1a10; background: var(--green); }
+.ref1 { color: #1d1405; background: var(--amber); }
+.ref2 { color: #071523; background: var(--blue); }
+.ref3 { color: #230709; background: var(--red); }

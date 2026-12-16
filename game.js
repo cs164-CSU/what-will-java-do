@@ -27,8 +27,16 @@
     "nested": "Nested loops", "scope": "Block scope", "final": "final constants", "equals": ".equals vs ==",
     "immutable": "Strings can't be changed", "substring": "substring(start, end)", "index": "No negative indexes",
     "strmethods": "String methods, not Python functions", "chararith": "A char is a number underneath",
-    "scanner": "Scanner reads tokens and lines", "switch": "switch falls through without break"
+    "scanner": "Scanner reads tokens and lines", "switch": "switch falls through without break",
+    "defaults": "New arrays start with default values", "length": ".length for arrays, .length() for Strings",
+    "fixedsize": "Arrays have a fixed size and one type", "bounds": "Valid indexes are 0 to length - 1",
+    "printarr": "Printing an array", "maxstart": "Where a running max starts", "foreach": "for-each gives copies",
+    "alias": "Two names for one array", "copy": "Copying an array", "arrayeq": "== on arrays",
+    "passarr": "A method can change an array passed in", "reassign": "Reassigning a parameter",
+    "passint": "Passing an int copies it", "returnarr": "Catching a returned array",
+    "uninitarr": "An array variable needs an array", "nullarr": "null means no array", "traces": "Reading a crash message"
   };
+  var CE = "COMPILE_ERROR", CRASH = "CRASH";
   var KEYS = ["A", "B", "C", "D"];
 
   // ---------- storage ----------
@@ -154,7 +162,13 @@
     sc.hidden = !s.scenario; sc.textContent = s.scenario || "";
     $("file-name").textContent = s.file;
     renderCode(s, 0);
+    $("reveal").hidden = true;
+    $("stepper").hidden = true;
     var box = $("choices"); box.textContent = "";
+    var typed = s.mode === "typed";
+    box.hidden = typed; $("typed-box").hidden = !typed;
+    if (typed) { renderTypedAsk(s); return; }
+    $("ask").textContent = "What will Java do?";
     s.choices.forEach(function (c, j) {
       var b = el("button", "choice"); b.type = "button"; b.dataset.j = j;
       b.setAttribute("aria-label", "Choice " + KEYS[j] + ": " + c.replace(/\n/g, ", then "));
@@ -168,8 +182,119 @@
     box.querySelector("button").focus();
   }
 
-  function renderTerminal(text) {
-    var pre = $("out"); pre.textContent = "";
+  // ---------- typed rounds (week 3 on) ----------
+  function renderTypedAsk(s) {
+    var ta = $("typed");
+    ta.value = ""; ta.disabled = false;
+    var given = $("given");
+    given.hidden = !s.show_first;
+    if (s.show_first) renderTerminal(s.terminal, given);
+    $("ask").textContent = s.ask || "What will Java do? Type exactly what it prints.";
+    $("typed-label").textContent = s.ask ? (s.numeric ? "Your answer (number only)" : "Your answer") : "Type the output exactly, one line per line. Spaces and capitals count.";
+    ta.setAttribute("inputmode", s.numeric ? "numeric" : "text");
+    ta.rows = s.ask ? 1 : Math.max(2, Math.min(6, String(s.expected).split("\n").length + 1));
+    ["typed-check", "typed-ce", "typed-crash"].forEach(function (id) { $(id).disabled = false; });
+    $("typed-ce").hidden = !!s.ask; $("typed-crash").hidden = !!s.ask;
+    $("typed-check").textContent = s.ask ? "Check my answer" : "Check my output";
+    ta.focus();
+  }
+
+  function clean(text, ask) {
+    text = String(text).replace(/\r/g, "");
+    return ask ? text.trim() : text.replace(/\n+$/, "");
+  }
+  function loose(text) { return text.replace(/\s+/g, "").toLowerCase(); }
+  function showable(text) { return text.replace(/ /g, "\u00b7"); }
+
+  // Side-by-side: what the student typed next to what Java printed, line by line.
+  function renderDiff(mine, real) {
+    var box = $("diff"); box.textContent = "";
+    var a = mine.split("\n"), b = real.split("\n"), n = Math.max(a.length, b.length), first = null;
+    var table = el("table", "diff");
+    var head = el("tr"); head.appendChild(el("th", "", "")); head.appendChild(el("th", "", "You typed")); head.appendChild(el("th", "", "Java printed"));
+    var thead = el("thead"); thead.appendChild(head); table.appendChild(thead);
+    var body = el("tbody");
+    for (var i = 0; i < n; i++) {
+      var x = a[i], y = b[i], same = x === y;
+      var tr = el("tr", same ? "" : "differs");
+      tr.appendChild(el("td", "num", String(i + 1)));
+      [x, y].forEach(function (v, side) {
+        var td = el("td", "cell");
+        if (v === undefined) { td.appendChild(el("span", "muted", "(no line)")); }
+        else if (v === "") { td.appendChild(el("span", "muted", "(empty line)")); }
+        else if (same) { td.textContent = v; }
+        else {
+          var other = side ? x : y, k = 0;
+          if (other !== undefined) while (k < v.length && v[k] === other[k]) k++;
+          td.appendChild(document.createTextNode(v.slice(0, k)));
+          if (k < v.length) td.appendChild(el("mark", "", showable(v.slice(k))));
+          else td.appendChild(el("mark", "gap", "\u2190 ends here"));
+        }
+        tr.appendChild(td);
+      });
+      if (!same && first === null) {
+        var k2 = 0, xx = x || "", yy = y || "";
+        while (k2 < xx.length && xx[k2] === yy[k2]) k2++;
+        first = [i + 1, k2 + 1];
+      }
+      body.appendChild(tr);
+    }
+    table.appendChild(body);
+    box.appendChild(table);
+    if (first) box.appendChild(el("p", "muted small", "First difference: line " + first[0] + ", character " + first[1] + ". A \u00b7 marks a space."));
+    box.hidden = false;
+  }
+
+  function answerTyped(kind) {
+    var s = sit.rounds[sit.i];
+    if (!$("reveal").hidden) return;
+    var mine = clean($("typed").value, !!s.ask);
+    if (kind === "output" && mine === "") { $("typed").focus(); return; }
+    var expKind = s.ask ? "output" : (s.expected === CE ? "CE" : (s.expected === CRASH ? "CRASH" : "output"));
+    var real = s.ask ? String(s.expected) : clean(s.expected, false);
+    var ok = kind === expKind && (kind !== "output" || mine === real || (!!s.accept && new RegExp(s.accept).test(mine)));
+    $("typed").disabled = true;
+    ["typed-check", "typed-ce", "typed-crash"].forEach(function (id) { $(id).disabled = true; });
+
+    var v = $("verdict"), msg;
+    if (ok) msg = "Right.";
+    else if (expKind === "CE") msg = "Not this time. javac stops it, so nothing runs:";
+    else if (expKind === "CRASH") msg = "Not this time. It compiles, then crashes while running:";
+    else if (kind === "CE") msg = "Not this time. It compiles, and java runs it:";
+    else if (kind === "CRASH") msg = "Not this time. It runs without crashing:";
+    else if (loose(mine) === loose(real)) msg = "So close. Only spaces, line breaks or capitals differ, and an autograder still marks that wrong:";
+    else msg = s.ask ? "Not this time." : "Not this time. Java printed something different:";
+    v.className = "verdict " + (ok ? "ok" : "no");
+    v.textContent = msg;
+
+    $("diff").hidden = true;
+    if (!ok && kind === "output" && expKind === "output" && !s.ask) renderDiff(mine, real);
+    if (!ok && s.ask) { $("diff").textContent = ""; $("diff").appendChild(el("p", "", "The answer is " + real + ". You typed " + mine + ".")); $("diff").hidden = false; }
+
+    var habit = $("habit"), py = s.python;
+    var saidPython = !ok && kind === "output" && py !== undefined && py !== null && mine === clean(py, !!s.ask);
+    var notes = [];
+    if (saidPython) notes.push((s.habit === "common" ? "That is a common wrong guess. Python would print the right answer here too." : "That is what a Python habit predicts.") + (s.python_note ? " " + s.python_note : ""));
+    if (s.note) notes.push(s.note);
+    habit.textContent = notes.join(" ");
+    habit.hidden = !notes.length;
+
+    finishRound(s, ok, !s.show_first);
+  }
+  $("typed").addEventListener("input", function () {
+    var s = sit && sit.rounds[sit.i];
+    if (s && s.numeric) { var v = this.value.replace(/[^0-9]/g, ""); if (v !== this.value) this.value = v; }
+  });
+  $("typed-check").addEventListener("click", function () { answerTyped("output"); });
+  $("typed-ce").addEventListener("click", function () { answerTyped("CE"); });
+  $("typed-crash").addEventListener("click", function () { answerTyped("CRASH"); });
+  $("typed").addEventListener("keydown", function (e) {
+    var s = sit && sit.rounds[sit.i];
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey || (s && s.ask))) { e.preventDefault(); answerTyped("output"); }
+  });
+
+  function renderTerminal(text, target) {
+    var pre = target || $("out"); pre.textContent = "";
     text.split("\n").forEach(function (line, i) {
       if (i) pre.appendChild(document.createTextNode("\n"));
       var cls = /^\$ /.test(line) ? "cmd" : (/error|Exception/.test(line) ? "err" : "");
@@ -186,6 +311,14 @@
       if (k === s.answer) b.classList.add("right");
       else if (k === j) b.classList.add("wrong");
     });
+    $("diff").hidden = true; $("habit").hidden = true;
+    var v = $("verdict");
+    v.className = "verdict " + (ok ? "ok" : "no");
+    v.textContent = ok ? "Right." : "Not this time. Java does this:";
+    finishRound(s, ok, true);
+  }
+
+  function finishRound(s, ok, showTerminal) {
     store.seen[s.id] = (store.seen[s.id] || 0) + 1;
     if (ok) {
       sit.right++; store.streak++; if (store.streak > store.best) store.best = store.streak;
@@ -198,10 +331,8 @@
     }
     save(); updateStreak();
 
-    var v = $("verdict");
-    v.className = "verdict " + (ok ? "ok" : "no");
-    v.textContent = ok ? "Right." : "Not this time. Java does this:";
-    renderTerminal(s.terminal);
+    $("out").hidden = !showTerminal;
+    if (showTerminal) renderTerminal(s.terminal);
     $("why").textContent = s.why;
     renderCode(s, s.line, ok ? "" : "bad");
     $("step-open").hidden = ok || !(s.trace && s.trace.length);
@@ -220,8 +351,30 @@
     if (!names.length) {
       var r = el("tr"); var td = el("td", "muted", "(no variables yet)"); td.colSpan = 2; r.appendChild(td); body.appendChild(r);
     }
+    var heap = t[3] || {}, labels = Object.keys(heap);
     names.forEach(function (k) {
-      var r = el("tr"); r.appendChild(el("td", "", k)); r.appendChild(el("td", "", t[1][k])); body.appendChild(r);
+      var r = el("tr"); r.appendChild(el("td", "", k));
+      var val = String(t[1][k]), td = el("td");
+      if (val.indexOf("->") === 0) {
+        var lab = val.slice(2);
+        td.appendChild(el("span", "ref ref" + (labels.indexOf(lab) % 4), "\u2192 array " + lab));
+      } else td.textContent = val;
+      r.appendChild(td); body.appendChild(r);
+    });
+    var mem = $("heap"); mem.textContent = "";
+    mem.hidden = !labels.length;
+    labels.forEach(function (lab, li) {
+      var row = el("div", "arr");
+      row.appendChild(el("span", "ref ref" + (li % 4), "array " + lab));
+      var cells = el("span", "cells");
+      heap[lab].forEach(function (c, ci) {
+        var cell = el("span", "cell");
+        cell.appendChild(el("span", "v", c));
+        cell.appendChild(el("span", "i", String(ci)));
+        cells.appendChild(cell);
+      });
+      row.appendChild(cells);
+      mem.appendChild(row);
     });
     $("step-note").textContent = t[2] || "";
     $("step-prev").disabled = stepIdx === 0;
@@ -266,6 +419,7 @@
   // Keyboard: A-D or 1-4 to answer, Enter for the focused button (native).
   document.addEventListener("keydown", function (e) {
     if ($("round").hidden || !$("reveal").hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (sit && sit.rounds[sit.i].mode === "typed") return;
     var k = e.key.toUpperCase(), j = KEYS.indexOf(k);
     if (j < 0 && /^[1-4]$/.test(e.key)) j = Number(e.key) - 1;
     if (j >= 0) { e.preventDefault(); answer(j); }
