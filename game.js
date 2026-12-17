@@ -5,6 +5,7 @@
   "use strict";
 
   var ROUNDS_PER_SITTING = 8;
+  var REVIEW_PER_SITTING = 2; // from week 2 on, this many of the 8 rounds come from earlier weeks
   var STORE_KEY = "wwjd-cs164-v1";
   var TERM_START = new Date(2027, 0, 18); // Monday of course week 1 (Spring 2027)
   var WEEKS = [
@@ -60,9 +61,24 @@
   }
   var store = load();
   store.seen = store.seen || {};
-  store.missed = store.missed || {};
-  store.best = store.best || 0;
-  store.streak = store.streak || 0;
+  store.missed = store.missed || {};       // idea -> how many days it was missed and not yet cleared
+  store.missedDay = store.missedDay || {}; // idea -> the last day it was missed
+  store.lastSeen = store.lastSeen || {};   // round id -> when it was last played (ms)
+  store.days = store.days || [];           // days with at least one round played
+  delete store.streak; delete store.best;  // the old in-a-row streak is gone
+
+  // Days are local calendar days, "YYYY-MM-DD".
+  function dayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function daysThisWeek() {
+    var now = new Date(), monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    var from = dayKey(monday), to = dayKey(now);
+    return store.days.filter(function (d) { return d >= from && d <= to; }).length;
+  }
+  function daysText(n) { return n + (n === 1 ? " day" : " days") + " this week"; }
+  function weekOf(s) { var m = /^w(\d+)-/.exec(s.id); return m ? Number(m[1]) : 0; }
 
   // ---------- helpers ----------
   function $(id) { return document.getElementById(id); }
@@ -83,7 +99,8 @@
     return w >= 1 && w <= WEEKS.length ? w : 0;
   }
   function updateStreak() {
-    $("streak").textContent = store.streak > 0 ? "streak " + store.streak + "  best " + store.best : (store.best ? "best streak " + store.best : "");
+    var n = daysThisWeek();
+    $("streak").textContent = n ? "practiced " + daysText(n) : "";
   }
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
@@ -109,8 +126,9 @@
   // ---------- picking rounds ----------
   var sit = null;
 
-  function pickRounds(pool) {
+  function pickRounds(pool, howMany) {
     // Prefer rounds not seen yet and ideas missed before; at most 2 rounds per idea.
+    howMany = howMany || ROUNDS_PER_SITTING;
     var scored = pool.map(function (s) {
       var score = Math.random();
       if (!store.seen[s.id]) score += 3;
@@ -119,18 +137,44 @@
     }).sort(function (a, b) { return b.score - a.score; });
     var out = [], perIdea = {};
     scored.forEach(function (x) {
-      if (out.length >= ROUNDS_PER_SITTING) return;
+      if (out.length >= howMany) return;
       if ((perIdea[x.s.idea] || 0) >= 2) return;
       perIdea[x.s.idea] = (perIdea[x.s.idea] || 0) + 1;
       out.push(x.s);
     });
-    scored.forEach(function (x) { if (out.length < ROUNDS_PER_SITTING && out.indexOf(x.s) < 0) out.push(x.s); });
-    return shuffle(out);
+    scored.forEach(function (x) { if (out.length < howMany && out.indexOf(x.s) < 0) out.push(x.s); });
+    return out;
+  }
+
+  // Review rounds from earlier weeks: ideas still on the missed list first, then the rounds
+  // played longest ago (never played counts as longest ago). One round per idea.
+  function pickReview(weekN, avoidIdeas) {
+    var pool = [];
+    for (var w = 1; w < weekN; w++) if (window.WWJD_WEEKS[w]) pool = pool.concat(window.WWJD_WEEKS[w]);
+    var scored = shuffle(pool.slice()).map(function (s) {
+      return { s: s, missed: store.missed[s.idea] ? 1 : 0, last: store.lastSeen[s.id] || 0 };
+    }).sort(function (a, b) { return (b.missed - a.missed) || (a.last - b.last); });
+    var out = [], ideas = {};
+    scored.forEach(function (x) {
+      if (out.length >= REVIEW_PER_SITTING || ideas[x.s.idea]) return;
+      var inOwn = avoidIdeas.filter(function (i) { return i === x.s.idea; }).length;
+      if (inOwn >= 2 || (!x.missed && inOwn)) return; // the week's own rounds already cover it
+      ideas[x.s.idea] = true;
+      out.push(Object.assign({}, x.s, { _review: true }));
+    });
+    return out;
   }
 
   function startSitting(weekN) {
     var pool = window.WWJD_WEEKS[weekN];
-    sit = { week: weekN, pool: pool, rounds: pickRounds(pool), i: 0, right: 0, missedIdeas: [] };
+    var reviewCount = weekN > 1 ? REVIEW_PER_SITTING : 0;
+    var own = pickRounds(pool, ROUNDS_PER_SITTING - reviewCount);
+    var review = reviewCount ? pickReview(weekN, own.map(function (s) { return s.idea; })) : [];
+    while (own.length + review.length < ROUNDS_PER_SITTING && own.length < pool.length) {
+      var more = pickRounds(pool, own.length + 1).filter(function (s) { return own.indexOf(s) < 0; })[0];
+      if (!more) break; own.push(more);
+    }
+    sit = { week: weekN, pool: pool, rounds: shuffle(own.concat(review)), i: 0, right: 0, missedIdeas: [] };
     show("round");
     renderRound();
   }
@@ -138,8 +182,9 @@
   // When a call is wrong, bring the idea back two rounds later in a new snippet on the same idea.
   function scheduleComeback(s) {
     var used = sit.rounds.map(function (r) { return r.id; });
+    var home = window.WWJD_WEEKS[weekOf(s)] || sit.pool; // a review round comes back from its own week
     var pick = function (test) {
-      return shuffle(sit.pool.filter(function (r) { return used.indexOf(r.id) < 0 && test(r); }))[0];
+      return shuffle(home.filter(function (r) { return used.indexOf(r.id) < 0 && test(r); }))[0];
     };
     var again = pick(function (r) { return r.idea === s.idea; });
     if (!again) return; // no other snippet on this idea left in this sitting: it comes back next sitting
@@ -183,7 +228,7 @@
   function renderRound() {
     var s = sit.rounds[sit.i];
     $("round-count").textContent = "Round " + (sit.i + 1) + " of " + sit.rounds.length;
-    $("round-idea").textContent = s._comeback ? "This idea again" : "";
+    $("round-idea").textContent = s._comeback ? "This idea again" : (s._review ? "Review from week " + weekOf(s) : "");
     var sc = $("scenario");
     sc.hidden = !s.scenario; sc.textContent = s.scenario || "";
     $("file-name").textContent = s.files && s.files.length > 1 ? s.files.length + " files" : s.file;
@@ -346,13 +391,22 @@
   }
 
   function finishRound(s, ok, showTerminal) {
+    var today = dayKey();
     store.seen[s.id] = (store.seen[s.id] || 0) + 1;
+    store.lastSeen[s.id] = Date.now();
+    if (store.days.indexOf(today) < 0) { store.days.push(today); store.days = store.days.slice(-60); }
     if (ok) {
-      sit.right++; store.streak++; if (store.streak > store.best) store.best = store.streak;
-      if (store.missed[s.idea]) { store.missed[s.idea]--; if (!store.missed[s.idea]) delete store.missed[s.idea]; }
+      sit.right++;
+      // A right answer clears a missed idea only on a later day than the miss.
+      // The same-day comeback is practice; the list keeps the idea until it sticks overnight.
+      if (store.missed[s.idea] && store.missedDay[s.idea] !== today) {
+        store.missed[s.idea]--;
+        if (!store.missed[s.idea]) { delete store.missed[s.idea]; delete store.missedDay[s.idea]; }
+      }
     } else {
-      store.streak = 0;
-      store.missed[s.idea] = (store.missed[s.idea] || 0) + 1;
+      // Count each idea at most once a day, so one rough sitting doesn't pile up.
+      if (store.missedDay[s.idea] !== today || !store.missed[s.idea]) store.missed[s.idea] = (store.missed[s.idea] || 0) + 1;
+      store.missedDay[s.idea] = today;
       if (sit.missedIdeas.indexOf(s.idea) < 0) sit.missedIdeas.push(s.idea);
       scheduleComeback(s);
     }
@@ -362,10 +416,11 @@
     if (showTerminal) renderTerminal(s.terminal);
     $("why").textContent = s.why;
     renderCode(s, s.line, ok ? "" : "bad");
-    $("step-open").hidden = ok || !(s.trace && s.trace.length);
+    var canStep = !!(s.trace && s.trace.length);
+    $("step-open").hidden = !canStep; // offered after a right call too, to check the reasoning
     $("next").textContent = sit.i + 1 < sit.rounds.length ? "Next round" : "See how it went";
     $("reveal").hidden = false;
-    ($("step-open").hidden ? $("next") : $("step-open")).focus();
+    (ok || !canStep ? $("next") : $("step-open")).focus();
   }
 
   // ---------- step through ----------
@@ -443,10 +498,11 @@
   function renderEnd() {
     show("end");
     $("end-score").textContent = sit.right + " of " + sit.rounds.length + " called right";
-    $("end-best").textContent = "Best streak so far: " + store.best;
+    var n = daysThisWeek();
+    $("end-best").textContent = "You've practiced on " + daysText(n) + ". A few short sittings on different days help more than one long one.";
     var m = $("end-missed"); m.textContent = "";
     if (sit.missedIdeas.length) {
-      m.appendChild(el("p", "", "These ideas will come back in your next sitting:"));
+      m.appendChild(el("p", "", "These ideas will come back in later sittings until you get them right on another day:"));
       var ul = el("ul", "missed");
       sit.missedIdeas.forEach(function (id) { ul.appendChild(el("li", "", IDEAS[id] || id)); });
       m.appendChild(ul);
@@ -458,7 +514,7 @@
   $("again").addEventListener("click", function () { startSitting(sit.week); });
   $("home").addEventListener("click", function () { renderWeeks(); show("start"); });
   $("reset").addEventListener("click", function () {
-    store = { seen: {}, missed: {}, best: 0, streak: 0 }; save(); updateStreak();
+    store = { seen: {}, missed: {}, missedDay: {}, lastSeen: {}, days: [] }; save(); updateStreak();
     $("reset").textContent = "Progress reset";
   });
 
